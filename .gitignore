@@ -1,0 +1,13 @@
+# --- python bytecode --------------------------------------------------
+# unum.pyc alla radice e' un residuo di Python 2, precedente al fork:
+# resta sul disco ma non entra qui.
+__pycache__/
+*.pyc
+*.pyo
+
+# --- editor e sistema -------------------------------------------------
+.vscode/
+*.swp
+*~
+Thumbs.db
+desktop.ini
