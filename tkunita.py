@@ -29,7 +29,14 @@ dipendenze è a senso unico e non torna mai indietro:
 
 Un programma senza interfaccia importa i primi tre e non paga niente.
 
-## Due differenze rispetto all'originale
+## Tre differenze rispetto all'originale
+
+Il contenitore è `ttk.Frame` e non `tk.Frame`.  Dal 2020 tutto quello
+che sta dentro è già ttk -- label, casella, bottone -- ed era rimasto
+solo il riquadro: in una finestra ttk sarebbe stato l'unico pezzo di tk
+puro, e sullo sfondo del tema si vede.  Non costa niente, perché
+`relief` e `borderwidth` ttk li accetta e nessun punto di chiamata passa
+`bg`.
 
 `width` ora è rispettato anche in `unumInputTk`: la firma lo prometteva
 da sempre e la casella lo ignorava.
@@ -62,11 +69,11 @@ def unitaDiNome(nome):
     return nome
 
 
-class unumInputTk(tk.Frame):
+class unumInputTk(ttk.Frame):
     """Etichetta più casella, che restituisce direttamente un Unum."""
 
     def __init__(self, master, label, width=12, **kw):
-        tk.Frame.__init__(self, master, **kw)
+        ttk.Frame.__init__(self, master, **kw)
 
         self.titolo = ttk.Label(self, text=label)
         self.titolo.pack(side=tk.LEFT)
@@ -93,7 +100,7 @@ class unumInputTk(tk.Frame):
         self.var.set(var)
 
 
-class unumOutputTk(tk.Frame):
+class unumOutputTk(ttk.Frame):
     """Come `unumInputTk`, con un bottone per l'unità di uscita.
 
     Finché non si sceglie niente, il valore si mostra nell'unità che ha
@@ -102,7 +109,7 @@ class unumOutputTk(tk.Frame):
     """
 
     def __init__(self, master, label, width=12, **kw):
-        tk.Frame.__init__(self, master, **kw)
+        ttk.Frame.__init__(self, master, **kw)
 
         self.unitaMisura = ""
         self.valore = None

@@ -168,10 +168,13 @@ sono i **tre `eval` nudi**, che erano il 2012:
 Una casella non può più eseguire codice arbitrario, e un refuso dà
 `NameError` invece di risolversi in qualcosa di sorprendente.
 
-Due differenze volute rispetto all'originale: `width` ora è rispettato
-anche in `unumInputTk` (la firma lo prometteva e la casella lo
-ignorava), e il bottone «Cambia U.M.» ridisegna subito invece di
-aspettare la prossima `set()`.
+Tre differenze volute rispetto all'originale. Il contenitore è
+`ttk.Frame`: dal 2020 tutto quello che sta dentro è già ttk — label,
+casella, bottone — ed era rimasto solo il riquadro, che in una finestra
+ttk sarebbe l'unico pezzo di tk puro. `width` ora è rispettato anche in
+`unumInputTk` (la firma lo prometteva e la casella lo ignorava). E il
+bottone «Cambia U.M.» ridisegna subito invece di aspettare la prossima
+`set()`.
 
 ## File
 
@@ -210,7 +213,7 @@ tests/
 python prova.py             questa copia
 python prova.py originale   con rad = m/m, per il confronto affiancato
 
-python -m unittest discover -s tests        195 test, ~65 ms
+python -m unittest discover -s tests        198 test, ~65 ms
 ```
 
 I test di `test_angoli.py` ricreano la semantica di upstream **nello

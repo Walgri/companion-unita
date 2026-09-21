@@ -183,6 +183,37 @@ class TestConUnaFinestra(unittest.TestCase):
         campo = tkunita.unumInputTk(self.radice, "Copriferro:")
         self.assertEqual(campo.titolo.cget('text'), "Copriferro:")
 
+    # -- il contenitore --------------------------------------------------
+
+    def test_relief_e_borderwidth_passano_ancora(self):
+        """Gli unici kwarg che qualcuno abbia mai passato."""
+        campo = tkunita.unumInputTk(self.radice, "Base:",
+                                    relief='ridge', borderwidth=3)
+        self.assertEqual(str(campo.cget('relief')), 'ridge')
+        self.assertEqual(int(campo.cget('borderwidth')), 3)
+
+
+class TestIlContenitore(unittest.TestCase):
+    """ttk.Frame e non tk.Frame, e non e' una preferenza estetica.
+
+    Dal 2020 tutto quello che sta dentro e' gia' ttk.  Un `tk.Frame`
+    calato in una finestra ttk -- come `vista.py`, che e' ttk da cima a
+    fondo -- sarebbe l'unico pezzo di tk puro, e sullo sfondo del tema
+    si vede.  Non si prova a schermo, quindi lo si fissa qui.
+    """
+
+    def test_le_due_classi_derivano_da_ttk(self):
+        from tkinter import ttk
+        for classe in (tkunita.unumInputTk, tkunita.unumOutputTk):
+            with self.subTest(classe=classe.__name__):
+                self.assertTrue(issubclass(classe, ttk.Frame))
+
+    def test_e_non_da_tk_Frame(self):
+        import tkinter
+        for classe in (tkunita.unumInputTk, tkunita.unumOutputTk):
+            with self.subTest(classe=classe.__name__):
+                self.assertNotIn(tkinter.Frame, classe.__mro__)
+
 
 class TestDirezioneDelleDipendenze(unittest.TestCase):
     """tkunita è l'unico modulo del fascio che importa tkinter.
