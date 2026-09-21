@@ -1,10 +1,27 @@
-# unum_fork — il radiante come unità di base
+# unum_fork — il fascio delle unità di misura
 
-Copia autonoma di Unum in cui **il radiante è un'unità di base** invece
-del rapporto adimensionale `m/m` del SI. Serve a provare la modifica
-prima di decidere se portarla nella famiglia.
+Tutto quello che serve per far parlare un programma in unità di misura,
+dal motore di calcolo alla casella di testo. Si vendorizza in blocco,
+come si è sempre fatto in questa famiglia: nessuna installazione
+globale, nessuna dipendenza esterna.
 
-Non dipende da niente: `python prova.py` e basta.
+Il nome viene da come è nato — un fork di Unum in cui **il radiante è
+un'unità di base** invece del rapporto adimensionale `m/m` del SI — ma
+ormai è stretto.
+
+```
+unum.py  ->  unita.py / unita_float.py  ->  presenta.py  ->  tkunita.py
+                                                               ^
+                                                    l'unico che importa
+                                                    tkinter
+```
+
+**La freccia non torna mai indietro.** Un programma senza interfaccia
+importa i primi tre livelli e non paga niente; uno senza controllo
+dimensionale prende `unita_float.py` e `presenta.py` e basta, due file.
+Un test lo verifica leggendo i sorgenti.
+
+`python prova.py` gira senza installare niente.
 
 ## Perché
 
@@ -130,15 +147,48 @@ formule **dichiarate**, ma su tutte le dimensioni, non solo sugli angoli.
 Come `trig`, non si usa nel motore a `unita_float`: lì i valori sono
 numeri nudi e vengono rifiutati per progetto.
 
+## tkunita
+
+Il `tkunita.py` che gira dal 2012 nella famiglia companion — centotré
+moduli lo importano, in sette cartelle — portato a Python 3. **I nomi
+delle classi e dei metodi sono quelli di sempre**, perché cambiarli
+vorrebbe dire toccare tutti i punti di chiamata dei programmi che
+verranno portati.
+
+La forma non si tocca: una label, una casella, un bottone. È durata
+quattordici anni perché non sa niente del dominio. Quello che cambia
+sono i **tre `eval` nudi**, che erano il 2012:
+
+| 2012 | oggi |
+|---|---|
+| `eval(self.var.get())` | `unita.valuta(...)` — builtins vuoti, namespace da `__all__` |
+| `str(var.asUnit(eval(um)))` | `presenta.mostra(...)` |
+| `eval(self.unitaMisura)` | lista bianca su `unita.__all__` |
+
+Una casella non può più eseguire codice arbitrario, e un refuso dà
+`NameError` invece di risolversi in qualcosa di sorprendente.
+
+Due differenze volute rispetto all'originale: `width` ora è rispettato
+anche in `unumInputTk` (la firma lo prometteva e la casella lo
+ignorava), e il bottone «Cambia U.M.» ridisegna subito invece di
+aspettare la prossima `set()`.
+
 ## File
 
 ```
 unum.py         Unum 04.00 portato a Python 3; la modifica è la voce 4
                 delle LOCAL CHANGES in testa al file, e `empirica` in
                 fondo è la voce 15
-unita.py        il backend con controllo dimensionale
-unita_float.py  il gemello veloce, senza unità (per confronto)
+unita.py        il backend con controllo dimensionale, e `valuta`
+                per quello che l'utente digita
+unita_float.py  il gemello veloce, senza unità: una tabella di
+                conversione con la base fissata a cm/daN/s/rad
+presenta.py     da quantità interna a testo per l'utente; viaggia in
+                coppia con unita_float.py, che da solo produce numeri
+                nudi non rimostrabili
 trig.py         i wrapper trigonometrici
+tkunita.py      i widget: una casella che restituisce un Unum, una che
+                lo mostra nell'unità che l'utente sceglie
 prova.py        le misure qui sopra, eseguibili
 
 tests/
@@ -148,6 +198,10 @@ tests/
   test_unita.py   le due tabelle di unità; copia identica
   test_angoli.py  la patch, ogni caso asserito nelle DUE semantiche
   test_trig.py    i wrapper, e che non si perda niente di math
+  test_presenta.py  copia divergente per un test solo: là fissa un buco
+                  noto, qui il buco è chiuso e il test è rovesciato
+  test_tkunita.py i widget; quelli che vogliono una finestra si saltano
+                  da soli dove Tk non parte
 ```
 
 ## Provarlo
@@ -156,7 +210,7 @@ tests/
 python prova.py             questa copia
 python prova.py originale   con rad = m/m, per il confronto affiancato
 
-python -m unittest discover -s tests        151 test, ~14 ms
+python -m unittest discover -s tests        195 test, ~65 ms
 ```
 
 I test di `test_angoli.py` ricreano la semantica di upstream **nello
