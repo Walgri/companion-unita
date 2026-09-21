@@ -11,7 +11,8 @@ companionpilastri_isolato/tests/test_unum.py e ne differisce per
 base (local change 4).  Tre usavano `rad` come testimone adimensionale
 solo perche' era a portata di mano, e ora usano un rapporto vero;
 il quarto documentava la vecchia semantica ed e' stato **rovesciato**.
-Ogni adattamento e' marcato `FORK:` qui sotto.  Se le due copie si
+Ogni adattamento e' marcato `FORK:` qui sotto.  In piu' c'e'
+`TestEmpirica`, che prova codice che di la' non esiste.  Se le due copie si
 riuniranno -- quando questo diventera' l'unum del progetto -- saranno
 questi quattro punti a fondersi, e nessun altro.
 """
@@ -23,7 +24,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import unita
-from unum import Unum
+from unum import Unum, empirica
 
 cm, mm, m = unita.cm, unita.mm, unita.m
 daN, kN, N = unita.daN, unita.kN, unita.N
@@ -421,6 +422,167 @@ class TestPersistenza(unittest.TestCase):
         y = pickle.loads(pickle.dumps(x))
         self.assertEqual(y, x)
 
+
+class TestEmpirica(unittest.TestCase):
+    """Local change 15.  Il presidio che il radiante NON può dare.
+
+    Tutto qui gira attorno a una cosa sola: `daN/cm2` e `MPa` hanno la
+    stessa dimensione, quindi nessun controllo dimensionale distingue
+    un valore giusto da uno scritto nell'unità sbagliata.
+    """
+
+    def setUp(self):
+        @empirica(out_unit=MPa, fck=MPa)
+        def fctm(fck):
+            """Resistenza a trazione media, NTC.  fck in MPa."""
+            return 0.30 * fck ** (2.0 / 3.0)
+
+        self.fctm = fctm
+
+    # -- il motivo per cui esiste --------------------------------------
+
+    def test_converte_nell_unita_dichiarata(self):
+        """Lo stesso fck, scritto in due unità, dà lo stesso risultato."""
+        a = self.fctm(25 * MPa)
+        b = self.fctm(250 * daN / unita.cm2)
+        self.assertAlmostEqual(a.asNumber(MPa), b.asNumber(MPa), delta=1e-12)
+        self.assertAlmostEqual(a.asNumber(MPa), 2.5650, delta=1e-4)
+
+    def test_senza_il_decoratore_sarebbe_sbagliato_di_dieci(self):
+        """Il danno evitato, in numeri.
+
+        250 daN/cm2 È 25 MPa.  Chi lo passa a una formula scritta per i
+        MPa senza convertirlo ottiene un numero plausibile e sbagliato,
+        e nessuna DimensionError può fermarlo: le due unità hanno la
+        stessa dimensione.
+        """
+        senza = 0.30 * 250 ** (2.0 / 3.0)
+        self.assertAlmostEqual(senza, 11.9055, delta=1e-4)
+        self.assertGreater(senza / 2.5650, 4.0)
+        # la premessa: le due scritture SONO la stessa grandezza
+        self.assertAlmostEqual((250 * daN / unita.cm2).asNumber(MPa),
+                               25.0, delta=1e-12)
+
+    def test_il_risultato_esce_gia_protetto(self):
+        self.assertEqual(self.fctm(25 * MPa).strUnit(), '[MPa]')
+
+    def test_la_dimensione_sbagliata_solleva_lo_stesso(self):
+        """Il controllo dimensionale non sparisce, si aggiunge."""
+        with self.assertRaises(Unum.DimensionError):
+            self.fctm(25 * kN)
+
+    # -- il numero nudo -------------------------------------------------
+
+    def test_numero_nudo_rifiutato(self):
+        with self.assertRaises(TypeError):
+            self.fctm(25)
+
+    def test_e_il_messaggio_dice_cosa_manca(self):
+        with self.assertRaises(TypeError) as ctx:
+            self.fctm(25)
+        testo = str(ctx.exception)
+        self.assertIn('fctm', testo)
+        self.assertIn('fck', testo)
+        self.assertIn('MPa', testo)
+
+    # -- i parametri che numeri sono davvero ----------------------------
+
+    def test_parametro_puro_dichiarato_None(self):
+        @empirica(out_unit=None, phi=unita.deg, k=None)
+        def formula(phi, k):
+            return phi / k
+
+        self.assertAlmostEqual(formula(11 * unita.deg, 30), 11.0 / 30.0,
+                               delta=1e-12)
+
+    def test_un_unum_dove_serve_un_numero_puro_solleva(self):
+        @empirica(k=None)
+        def raddoppia(k):
+            return 2 * k
+
+        self.assertAlmostEqual(raddoppia(3), 6.0, delta=1e-12)
+        with self.assertRaises(Unum.DimensionError):
+            raddoppia(3 * cm)
+
+    def test_un_rapporto_adimensionale_passa(self):
+        @empirica(k=None)
+        def raddoppia(k):
+            return 2 * k
+
+        self.assertAlmostEqual(raddoppia(4 * cm / (2 * cm)), 4.0,
+                               delta=1e-12)
+
+    # -- l'incidente, se la formula fosse stata dichiarata --------------
+
+    def test_la_formula_empirica_in_gradi(self):
+        """`angolo / 30` dentro una funzione dichiarata è sicuro.
+
+        Fuori no: quello lo presidia il radiante unità di base.  I due
+        controlli coprono momenti diversi.
+        """
+        @empirica(out_unit=unita.deg, angolo=unita.deg)
+        def empirico(angolo):
+            return angolo / 30.0
+
+        self.assertAlmostEqual(empirico(11 * unita.deg).asNumber(unita.deg),
+                               11.0 / 30.0, delta=1e-12)
+        # e l'angolo può arrivare in radianti: viene convertito
+        import math
+        self.assertAlmostEqual(
+            empirico(math.radians(11) * unita.rad).asNumber(unita.deg),
+            11.0 / 30.0, delta=1e-12)
+
+    # -- chiamata: posizionali, keyword, default ------------------------
+
+    def test_posizionali_e_keyword_sono_equivalenti(self):
+        self.assertEqual(self.fctm(25 * MPa), self.fctm(fck=25 * MPa))
+
+    def test_i_default_si_applicano_e_si_convertono(self):
+        @empirica(out_unit=cm, base=cm, spessore=cm)
+        def area(base, spessore=20 * mm):
+            return base * spessore
+
+        self.assertAlmostEqual(area(10 * cm).asNumber(cm), 20.0, delta=1e-12)
+        self.assertAlmostEqual(area(10 * cm, 3 * cm).asNumber(cm), 30.0,
+                               delta=1e-12)
+
+    def test_un_default_numerico_dove_serve_un_unita_protesta(self):
+        """Il default non è una scorciatoia: passa dallo stesso vaglio."""
+        @empirica(out_unit=cm, base=cm, spessore=cm)
+        def area(base, spessore=2.0):
+            return base * spessore
+
+        with self.assertRaises(TypeError):
+            area(10 * cm)
+
+    # -- gli errori di dichiarazione, visti all'import ------------------
+
+    def test_un_parametro_non_dichiarato_si_vede_subito(self):
+        with self.assertRaises(Unum.UnumError) as ctx:
+            @empirica(out_unit=MPa, fck=MPa)
+            def due(fck, gamma):
+                return fck / gamma
+        self.assertIn('gamma', str(ctx.exception))
+
+    def test_un_nome_inventato_si_vede_subito(self):
+        with self.assertRaises(Unum.UnumError) as ctx:
+            @empirica(out_unit=MPa, fkc=MPa)
+            def uno(fck):
+                return fck
+        self.assertIn('fkc', str(ctx.exception))
+
+    def test_args_e_kwargs_non_si_dichiarano(self):
+        with self.assertRaises(Unum.UnumError) as ctx:
+            @empirica(out_unit=MPa)
+            def variabile(*valori):
+                return sum(valori)
+        self.assertIn('valori', str(ctx.exception))
+
+    # -- l'involucro non deve nascondere la funzione --------------------
+
+    def test_conserva_nome_e_docstring(self):
+        self.assertEqual(self.fctm.__name__, 'fctm')
+        self.assertIn('NTC', self.fctm.__doc__)
 
 if __name__ == '__main__':
     unittest.main()

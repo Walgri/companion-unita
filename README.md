@@ -92,11 +92,50 @@ si disattiva per distrazione è l'altra — `rad` unità di base in
 `unum.py` — perché viaggia con i valori. `trig` è comodità, `unum` è il
 paracadute.
 
+## empirica
+
+Un decoratore in fondo a `unum.py` che dichiara le unità di una formula
+empirica. Copre una classe di errore che il radiante unità di base **non
+può vedere**:
+
+```python
+@empirica(out_unit=MPa, fck=MPa)
+def fctm(fck):
+    return 0.30 * fck ** (2.0/3.0)       # NTC, fck in MPa
+
+fctm(25*MPa)          2.565 [MPa]
+fctm(250*daN/cm2)     2.565 [MPa]     stessa grandezza, convertita
+fctm(25)              TypeError       numero nudo
+fctm(25*kN)           DimensionError  dimensione sbagliata
+```
+
+`250 daN/cm²` **è** 25 MPa. Le due unità hanno la stessa dimensione,
+quindi senza il decoratore la formula restituirebbe **11.9 invece di
+2.565** — plausibile, sbagliato di 4.6 volte, e nessuna `DimensionError`
+può accorgersene. È un errore di conversione, non di dimensione, ed è la
+famiglia più numerosa: `cm` contro `mm`, `kN` contro `daN`, `MPa` contro
+`N/mm²`.
+
+Dentro la funzione ogni parametro è un `float` nell'unità dichiarata,
+quindi l'aritmetica è quella naturale della formula. Un parametro che è
+davvero un numero puro si dichiara `None`. Ogni parametro va dichiarato,
+e i nomi si controllano **alla decorazione**: una dichiarazione sbagliata
+si vede all'import, non al primo uso.
+
+**I due presidi sono complementari e nessuno contiene l'altro.** Il
+radiante unità di base viaggia coi valori e protegge anche le formule
+scritte in linea — com'era scritto l'incidente. `empirica` protegge le
+formule **dichiarate**, ma su tutte le dimensioni, non solo sugli angoli.
+
+Come `trig`, non si usa nel motore a `unita_float`: lì i valori sono
+numeri nudi e vengono rifiutati per progetto.
+
 ## File
 
 ```
 unum.py         Unum 04.00 portato a Python 3; la modifica è la voce 4
-                delle LOCAL CHANGES in testa al file
+                delle LOCAL CHANGES in testa al file, e `empirica` in
+                fondo è la voce 15
 unita.py        il backend con controllo dimensionale
 unita_float.py  il gemello veloce, senza unità (per confronto)
 trig.py         i wrapper trigonometrici
@@ -104,7 +143,8 @@ prova.py        le misure qui sopra, eseguibili
 
 tests/
   test_unum.py    il nucleo 04.00-local: copia divergente da
-                  companionpilastri_isolato, per quattro test soli
+                  companionpilastri_isolato per quattro test soli,
+                  più TestEmpirica che di là non esiste
   test_unita.py   le due tabelle di unità; copia identica
   test_angoli.py  la patch, ogni caso asserito nelle DUE semantiche
   test_trig.py    i wrapper, e che non si perda niente di math
@@ -116,7 +156,7 @@ tests/
 python prova.py             questa copia
 python prova.py originale   con rad = m/m, per il confronto affiancato
 
-python -m unittest discover -s tests        134 test, ~12 ms
+python -m unittest discover -s tests        151 test, ~14 ms
 ```
 
 I test di `test_angoli.py` ricreano la semantica di upstream **nello

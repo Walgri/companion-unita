@@ -76,8 +76,22 @@ Cosmetic
      are defined at the bottom of this file, replacing the upstream
      unum/units/ subpackage.  Upstream's Python-2-only unum/tools/ is
      dropped entirely.
+
+ 15. `empirica`, at the bottom, declares the units of a formula.  It
+     covers a class of error that local change 4 CANNOT see: a value
+     of the right dimension in the wrong unit.  `250 daN/cm2` handed to
+     a formula written for MPa is dimensionally perfect and numerically
+     wrong by a factor of ten -- no base unit, no checkNoUnit and no
+     DimensionError can notice.  Folded in here rather than given its
+     own module, for the same reason as change 13.  It is the first
+     thing in this file to need an import (functools, inspect, both
+     stdlib); the file had none before, which was incidental and not a
+     design goal.
 ----------------------------------------------------------------------
 """
+
+import functools
+import inspect
 
 __version__ = '04.00-local+angoli'
 
@@ -582,3 +596,91 @@ N = _unit('N', m * kg / s ** 2, 'newton')
 Pa = _unit('Pa', N / m ** 2, 'pascal')
 
 del _unit
+
+
+# == empirica =========================================================
+# Local change 15.  Folded in here rather than given its own module,
+# for the same reason as the SI units above.
+
+
+def empirica(out_unit=None, **in_units):
+    """Dichiara le unità di ingresso e di uscita di una formula empirica.
+
+    Una formula di normativa non è dimensionalmente omogenea: i suoi
+    coefficienti presuppongono un'unità.  `0.30 * fck**(2/3)` vale
+    2.565 MPa se fck è in MPa, e 11.9 se qualcuno passa lo stesso
+    valore scritto in daN/cm2.  I due ingressi hanno la STESSA
+    dimensione, quindi nessun controllo dimensionale può accorgersene:
+    è un errore di conversione, non di dimensione.
+
+        @empirica(out_unit=MPa, fck=MPa)
+        def fctm(fck):
+            return 0.30 * fck ** (2.0 / 3.0)
+
+        fctm(25 * MPa)           ->  2.565 [MPa]
+        fctm(250 * daN / cm2)    ->  2.565 [MPa]   convertito
+        fctm(25)                 ->  TypeError     numero nudo
+
+    Dentro la funzione ogni parametro è un `float` nell'unità
+    dichiarata, quindi l'aritmetica è quella naturale della formula.
+    Il risultato esce moltiplicato per `out_unit`, cioè già protetto.
+
+    Un parametro che è davvero un numero puro si dichiara `None`, e
+    viene passato per `float()`: se arriva un unum con unità, solleva.
+
+    **Ogni parametro va dichiarato**, e i nomi si controllano al
+    momento della decorazione, non della chiamata: una dichiarazione
+    sbagliata si vede all'import e non al primo uso.
+
+    ## Dove non si usa
+
+    Nel motore a `unita_float` i valori sono numeri nudi, e qui vengono
+    rifiutati per progetto -- è proprio il controllo.  Tollerarli
+    vorrebbe dire togliere la protezione, cioè togliere il decoratore.
+    Questa funzione appartiene al mondo di `trig`: calcoli a mano e
+    codice che gira solo su Unum.
+
+    E come `trig`, protegge le formule DICHIARATE.  Una formula scritta
+    in linea non la vede nessuno: quella la protegge il radiante unità
+    di base (local change 4), che viaggia coi valori.  I due presidi
+    sono complementari, e nessuno dei due contiene l'altro.
+    """
+    def deco(f):
+        firma = inspect.signature(f)
+        parametri = firma.parameters
+
+        varie = [p.name for p in parametri.values()
+                 if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+        if varie:
+            raise Unum.UnumError(
+                "@empirica su %s(): *args/**kwargs non si possono "
+                "dichiarare (%s)" % (f.__name__, ", ".join(varie)))
+
+        muti = [n for n in parametri if n not in in_units]
+        inventati = sorted(n for n in in_units if n not in parametri)
+        if muti or inventati:
+            raise Unum.UnumError(
+                "@empirica su %s(): parametri non dichiarati %s, "
+                "dichiarati e inesistenti %s"
+                % (f.__name__, muti or "nessuno", inventati or "nessuno"))
+
+        @functools.wraps(f)
+        def involucro(*args, **kwargs):
+            legati = firma.bind(*args, **kwargs)
+            legati.apply_defaults()
+            numeri = {}
+            for nome, valore in legati.arguments.items():
+                voluta = in_units[nome]
+                if voluta is None:
+                    numeri[nome] = float(valore)
+                elif isinstance(valore, Unum):
+                    numeri[nome] = valore.asNumber(voluta)
+                else:
+                    raise TypeError(
+                        "%s(): %s atteso in %s, ricevuto il numero nudo %r"
+                        % (f.__name__, nome, voluta.strUnit(), valore))
+            risultato = f(**numeri)
+            return risultato if out_unit is None else risultato * out_unit
+
+        return involucro
+    return deco
