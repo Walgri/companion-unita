@@ -153,3 +153,68 @@ class unumOutputTk(ttk.Frame):
         if self.unitaMisura:
             return presenta.mostra(valore, self.unitaMisura, unita)
         return str(valore).strip()
+
+
+# == dimostrazione ====================================================
+# `python tkunita.py` apre un convertitore di grandezze.  Serve a
+# provare i widget, e a mostrare come si usano: c'è dentro ogni metodo
+# pubblico dei due, compresa la gestione degli errori dell'utente, che
+# `get()` lascia a chi ha messo su la finestra.
+
+if __name__ == "__main__":
+
+    def converti():
+        """Ingresso -> uscita, con gli errori dell'utente in chiaro."""
+        # getTxt() dà il testo com'è stato battuto, senza valutarlo:
+        # serve per dire all'utente su cosa si è inciampato.
+        stato.set("letto: %s" % editore.getTxt())
+        try:
+            # get() valuta con unita.valuta -- namespace chiuso,
+            # builtins vuoti -- e restituisce un Unum.
+            uscita.set(editore.get())
+        except NameError as e:
+            uscita.set("")
+            stato.set("nome sconosciuto -- %s" % e)
+        except SyntaxError:
+            uscita.set("")
+            stato.set("espressione malformata: %s" % editore.getTxt())
+        except TypeError as e:
+            # Unum.DimensionError deriva da TypeError: ci finisce
+            # `3*cm + 2*kN`, che è l'errore che tutto questo esiste per
+            # non far passare.
+            uscita.set("")
+            stato.set("unità incompatibili -- %s" % e)
+
+    radice = tk.Tk()
+    radice.title("Convertitore di unità")
+    radice.minsize(520, 0)
+
+    editore = unumInputTk(radice, "Quantità (anche in formula):",
+                          width=30, relief="ridge", borderwidth=3)
+    editore.pack(side=tk.TOP, fill=tk.X, expand=True, padx=8, pady=(8, 2))
+    editore.set("0.25*m + 3*cm")
+
+    ttk.Button(radice, text="Converti",
+               command=converti).pack(side=tk.TOP, pady=4)
+
+    # L'uscita si mostra nell'unità che il calcolo le ha lasciato,
+    # finché non si preme «Cambia U.M.»: quel bottone chiama setUnit(),
+    # che verifica il nome su unita.__all__ e ridisegna subito.
+    uscita = unumOutputTk(radice, "Conversione:",
+                          width=30, relief="ridge", borderwidth=3)
+    uscita.pack(side=tk.TOP, fill=tk.X, expand=True, padx=8, pady=2)
+
+    stato = tk.StringVar()
+    ttk.Label(radice, textvariable=stato).pack(
+        side=tk.TOP, anchor=tk.W, padx=10, pady=(6, 2))
+
+    ttk.Label(radice, text="Unità note: " + ", ".join(unita.__all__),
+              wraplength=500, foreground="#666").pack(
+        side=tk.TOP, anchor=tk.W, padx=10, pady=(0, 8))
+
+    # Da provare: `14*mm`, `[12*mm, 14*mm, 16*mm]`, `0.25*m + 3*cm`,
+    # poi «Cambia U.M.» e si scrive `mm`.  E per vedere i rifiuti:
+    # `14*cmm` (refuso), `3*cm + 2*kN` (mele e pere),
+    # `__import__("os").getcwd()` (che non esegue niente).
+    converti()
+    radice.mainloop()

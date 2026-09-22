@@ -193,6 +193,70 @@ class TestConUnaFinestra(unittest.TestCase):
         self.assertEqual(int(campo.cget('borderwidth')), 3)
 
 
+@conTk
+class TestLaDimostrazione(unittest.TestCase):
+    """Il blocco `__main__` di tkunita.py, eseguito.
+
+    Una dimostrazione marcisce in silenzio: nessuno la lancia finche'
+    non serve, e allora non parte piu'.  Qui si esegue davvero, con
+    `mainloop` neutralizzato, e si controllano le quattro strade -- il
+    risultato e i tre rifiuti -- che il blocco dichiara di gestire.
+    """
+
+    def setUp(self):
+        import tkinter
+        self.veroMainloop = tkinter.Tk.mainloop
+        tkinter.Tk.mainloop = lambda self, *a, **k: None
+        import runpy
+        self.ns = runpy.run_path(
+            os.path.join(os.path.dirname(__file__), '..', 'tkunita.py'),
+            run_name='__main__')
+
+    def tearDown(self):
+        import tkinter
+        self.ns['radice'].destroy()
+        tkinter.Tk.mainloop = self.veroMainloop
+
+    def _converti(self, testo):
+        self.ns['editore'].set(testo)
+        self.ns['converti']()
+        return self.ns['uscita'].var.get(), self.ns['stato'].get()
+
+    def test_parte_gia_con_qualcosa_dentro(self):
+        """Si apre mostrando un risultato, non una casella vuota."""
+        self.assertEqual(self.ns['uscita'].var.get(), '28.00 [cm]')
+
+    def test_converte(self):
+        valore, stato = self._converti('14*mm')
+        self.assertEqual(valore, '14.00 [mm]')
+        self.assertIn('14*mm', stato)
+
+    def test_col_bottone_cambia_unita(self):
+        self.ns['uscita'].unitaMisura = 'mm'
+        valore, _ = self._converti('0.25*m + 3*cm')
+        self.assertEqual(valore, '280.00 mm')
+
+    def test_un_refuso_lo_dice(self):
+        valore, stato = self._converti('14*cmm')
+        self.assertEqual(valore, '')
+        self.assertIn('cmm', stato)
+
+    def test_mele_e_pere_lo_dice(self):
+        valore, stato = self._converti('3*cm + 2*kN')
+        self.assertEqual(valore, '')
+        self.assertIn('incompatib', stato)
+
+    def test_un_espressione_monca_lo_dice(self):
+        valore, stato = self._converti('14*')
+        self.assertEqual(valore, '')
+        self.assertIn('malformata', stato)
+
+    def test_non_esegue_codice(self):
+        valore, stato = self._converti('__import__("os").getcwd()')
+        self.assertEqual(valore, '')
+        self.assertIn('__import__', stato)
+
+
 class TestIlContenitore(unittest.TestCase):
     """ttk.Frame e non tk.Frame, e non e' una preferenza estetica.
 

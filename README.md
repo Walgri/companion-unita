@@ -69,17 +69,40 @@ Frecce relative, deformazioni, sfruttamenti, coefficienti: sotto
 l'upstream si può chiederne il valore "in gradi" e ricevere un numero
 plausibile. È la famiglia più numerosa nel lavoro quotidiano.
 
+### E protegge `l = r · θ`
+
+La formula dell'arco vale **se e solo se** θ è in radianti. È una
+precondizione che nella notazione non si vede, e upstream te la soddisfa
+in silenzio:
+
+```
+                        upstream (rad = m/m)      questo fork
+raggio * (30*DEG)            1.571 [m]            90.00 [m.°]
+raggio * (30*RAD)           90.00 [m]             90.00 [m.rad]
+```
+
+Sotto upstream le due scritture danno **lo stesso tipo**. Sono entrambe
+lunghezze plausibili — 1.571 m è l'arco per 30 gradi, 90 m è l'arco per
+30 radianti — e sono indistinguibili guardando il risultato. Chi
+intendeva gradi e ha scritto `RAD` ottiene 90 m: sbagliato di 57 volte,
+con l'unità giusta addosso.
+
+E la differenza non è nell'espressione che si forma: **anche upstream
+forma un `[m.deg]`**, identico a quello di qui. Solo che alla prima
+occasione — visualizzazione, somma, confronto — lo *dissolve*, e quello
+che resta è una lunghezza in cui la conversione non si vede più. Qui
+`[m.°]` resta `[m.°]`, e non è un'unità assurda per sbaglio: è la
+diagnosi. Dice «hai moltiplicato metri per gradi», che non è un arco.
+
 ## Il prezzo
 
-`m/m` non è più un angolo, quindi un angolo **nato da un rapporto** va
-promosso a mano:
+Uno solo: `m/m` non è più un angolo, quindi un angolo **nato da un
+rapporto** va promosso a mano.
 
 ```
 arco/raggio                       0.5 []            adimensionale
 (arco/raggio).asNumber(DEG)       DimensionError
 (arco/raggio) * RAD               -> 28.65 gradi
-raggio * (30*DEG)                 90.00 [m.°]       unità assurda
-raggio * (30*DEG).asNumber(RAD)   1.571 [m]         la scrittura giusta
 ```
 
 È una scorrettezza formale rispetto al SI, e il fallimento è **rumoroso**
@@ -168,6 +191,15 @@ sono i **tre `eval` nudi**, che erano il 2012:
 Una casella non può più eseguire codice arbitrario, e un refuso dà
 `NameError` invece di risolversi in qualcosa di sorprendente.
 
+`python tkunita.py` apre un **convertitore di grandezze**: si scrive
+un'espressione con le unità, si preme Converti, e col bottone «Cambia
+U.M.» si sceglie in che unità leggerla. È il vecchio esempio del 2012,
+rifatto per mostrare tutti i metodi — `get`, `getTxt`, `set`, `setUnit`
+— e soprattutto **la gestione degli errori dell'utente**, che `get()`
+lascia a chi ha messo su la finestra: refusi, unità incompatibili,
+espressioni monche. Il blocco `__main__` è eseguito dai test, così non
+marcisce.
+
 Tre differenze volute rispetto all'originale. Il contenitore è
 `ttk.Frame`: dal 2020 tutto quello che sta dentro è già ttk — label,
 casella, bottone — ed era rimasto solo il riquadro, che in una finestra
@@ -212,8 +244,9 @@ tests/
 ```
 python prova.py             questa copia
 python prova.py originale   con rad = m/m, per il confronto affiancato
+python tkunita.py           il convertitore di grandezze
 
-python -m unittest discover -s tests        198 test, ~65 ms
+python -m unittest discover -s tests        209 test, ~310 ms
 ```
 
 I test di `test_angoli.py` ricreano la semantica di upstream **nello

@@ -118,10 +118,14 @@ class TestIncidente(unittest.TestCase):
 
 
 class TestIlPrezzo(unittest.TestCase):
-    """Cosa costa la patch: m/m non è più un angolo.
+    """Cosa costa la patch, per intero: `m/m` non è più un angolo.
 
-    Questi test non descrivono difetti, descrivono il **conto da
-    pagare**, così chi lo paga sa quanto è.
+    Un angolo legittimamente nato da un rapporto -- arco su raggio --
+    va promosso a mano.  È l'unico conto da pagare, e questi test lo
+    descrivono perché chi lo paga sappia quanto è.
+
+    `raggio * angolo` sembrava un altro costo e non lo è: vedi
+    `TestArcoUgualeRaggioPerAngolo`.
     """
 
     def test_un_angolo_nato_da_un_rapporto_non_e_un_angolo(self):
@@ -138,13 +142,66 @@ class TestIlPrezzo(unittest.TestCase):
         self.assertAlmostEqual(angolo.asNumber(DEG), math.degrees(0.5),
                                delta=1e-9)
 
-    def test_l_arco_da_un_angolo_richiede_asNumber(self):
-        """`raggio * angolo` non è più una lunghezza: è [m.rad]."""
-        raggio = 3.0 * M
-        self.assertEqual((raggio * (30 * DEG)).strUnit(), '[m.°]')
+
+class TestArcoUgualeRaggioPerAngolo(unittest.TestCase):
+    """`l = r * θ` vale **se e solo se** θ è in radianti.
+
+    È una precondizione che nella notazione non si vede.  Upstream te la
+    soddisfa in silenzio -- e così facendo rende le due scritture
+    indistinguibili, `[m]` tutte e due.  Qui la devi dichiarare, e la
+    scrittura che non la dichiara non è una lunghezza.
+
+    Non è il prezzo della patch: è un guadagno.  `[m.°]` non è un'unità
+    assurda per sbaglio, è la diagnosi -- dice "hai moltiplicato metri
+    per gradi", che non è un arco.  Che il numero diventi giusto dopo la
+    conversione è una proprietà della conversione, non della formula.
+    """
+
+    def setUp(self):
+        self.raggio = 3.0 * M
+
+    def test_upstream_forma_la_stessa_scrittura_muta(self):
+        """La differenza non è nell'espressione: è che upstream la
+        **dissolve**.
+
+        Anche là `raggio * (30*DEG)` è un `[m.deg]`, identico a quello
+        di qui.  Solo che alla prima occasione -- visualizzazione,
+        somma, confronto -- sparisce, e quello che resta è una
+        lunghezza in cui la conversione non si vede più.
+        """
+        gradi = self.raggio * (30 * DEG_SI)
+        self.assertEqual(gradi.strUnit(), '[degSI.m]')
+        self.assertEqual(gradi.copy(normalized=True).strUnit(), '[m]')
+
+    def test_upstream_non_distingue_le_due_scritture(self):
+        """Il punto.  Stesso tipo, due lunghezze plausibili, 57x."""
+        gradi = (self.raggio * (30 * DEG_SI)).copy(normalized=True)
+        radianti = (self.raggio * (30 * RAD_SI)).copy(normalized=True)
+        self.assertEqual(gradi.strUnit(), '[m]')
+        self.assertEqual(radianti.strUnit(), '[m]')
+        self.assertAlmostEqual(gradi.asNumber(M), 3.0 * math.pi / 6,
+                               delta=1e-12)
+        self.assertAlmostEqual(radianti.asNumber(M), 90.0, delta=1e-12)
+
+    def test_qui_la_scrittura_muta_non_si_dissolve(self):
+        """Qui `[m.°]` resta `[m.°]` anche normalizzando: non c'è
+        niente in cui il grado possa sciogliersi."""
+        muta = self.raggio * (30 * DEG)
+        self.assertEqual(muta.strUnit(), '[m.°]')
+        self.assertEqual(muta.copy(normalized=True).strUnit(), '[m.°]')
         with self.assertRaises(Unum.DimensionError):
-            (raggio * (30 * DEG)).asNumber(M)
-        arco = raggio * (30 * DEG).asNumber(RAD)
+            muta.asNumber(M)
+
+    def test_e_quella_giusta_dichiara_i_radianti(self):
+        arco = self.raggio * (30 * DEG).asNumber(RAD)
+        self.assertAlmostEqual(arco.asNumber(M), 3.0 * math.pi / 6,
+                               delta=1e-12)
+
+    def test_vale_anche_partendo_dai_radianti(self):
+        """Nessuna scorciatoia: anche chi ha già i radianti lo dichiara."""
+        with self.assertRaises(Unum.DimensionError):
+            (self.raggio * (math.pi / 6 * RAD)).asNumber(M)
+        arco = self.raggio * (math.pi / 6 * RAD).asNumber(RAD)
         self.assertAlmostEqual(arco.asNumber(M), 3.0 * math.pi / 6,
                                delta=1e-12)
 
