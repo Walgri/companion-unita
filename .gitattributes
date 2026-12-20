@@ -1,0 +1,27 @@
+# Fine riga (decisioni G1-G3 del 20/12/2026, uguali in tutti i repo Companion).
+# Testo: LF nel repository e nelle copie di lavoro, anche su Windows; un
+# editor che salva in CRLF non fa più comparire il file come modificato.
+* text=auto eol=lf
+
+# Moduli VBA di MicroStation (l'importazione nell'editor VBA li vuole CRLF)
+# e script di cmd.exe: CRLF nella copia di lavoro.
+*.bas text eol=crlf
+*.cls text eol=crlf
+*.frm text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binari
+*.dgn  binary
+*.chm  binary
+*.frx  binary
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+*.xlsx binary
+*.pyz  binary
+*.dll  binary
+*.exe  binary
+*.pyd  binary
